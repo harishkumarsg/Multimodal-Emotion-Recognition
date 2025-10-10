@@ -1,0 +1,63 @@
+# ===== PYTHON =====
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.so
+*.dll
+
+# ===== ENVIRONMENTS =====
+.venv/
+env/
+venv/
+ENV/
+*.env
+*.venv
+
+# ===== DATA & MODEL FILES =====
+# large dataset and model checkpoints
+data/
+results/
+models/*.pth
+models/*.pt
+models/*.ckpt
+models/__pycache__/
+
+# Keep only compressed model for deployment
+!models/*.zip
+
+# ===== NOTEBOOKS =====
+*.ipynb_checkpoints/
+*.ipynb_checkpoints/*
+notebooks/.ipynb_checkpoints
+
+# ===== LOGS & TEMP FILES =====
+logs/
+*.log
+*.tmp
+*.temp
+*.swp
+*.bak
+*.old
+
+# ===== SYSTEM FILES =====
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ===== CACHE & TORCH FILES =====
+*.pkl
+*.npz
+*.npy
+*.pt
+*.onnx
+*.tar
+*.tar.gz
+*.zip~
+.cache/
+__cache__/
+checkpoints/
+lightning_logs/
+
+# ===== STREAMLIT CACHE =====
+.streamlit/

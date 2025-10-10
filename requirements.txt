@@ -1,0 +1,15 @@
+streamlit
+torch
+torchvision
+torchaudio
+transformers
+librosa
+opencv-python
+pandas
+numpy
+tqdm
+scikit-learn
+matplotlib
+deepface
+ffmpeg-python
+
