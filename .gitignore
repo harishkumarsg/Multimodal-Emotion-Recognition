@@ -16,8 +16,10 @@ ENV/
 
 # ===== DATA & MODEL FILES =====
 # large dataset and model checkpoints
+models/
 data/
-results/
+results/*
+!results/test_metrics.txt
 models/*.pth
 models/*.pt
 models/*.ckpt
