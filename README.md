@@ -1,65 +1,74 @@
-# Code and Results — Fusing Pixel-Level Anomaly Detection with Vision-Language Model Reasoning for Interpretable Industrial Defect Detection
+# Multimodal Emotion Recognition (MELD)
 
-This repository contains the code, raw model outputs, and derived results underlying the paper above. It accompanies the manuscript submitted to *Pattern Recognition* (Elsevier).
+A PyTorch model that recognises seven emotions in TV-show dialogue by combining three kinds of information about each utterance: what is said (text), how it is said (audio) and the speaker's face (video frame).
 
-## Folder structure
+Emotions: anger, disgust, fear, joy, neutral, sadness, surprise.
+Dataset: [MELD](https://affective-meld.github.io/) (Poria et al., ACL 2019), built from the TV series *Friends*.
 
-```
-code/                       The Kaggle notebook that produced every result below
-raw_vlm_outputs/            Raw LLaVA / Qwen2-VL inference outputs (unparsed model responses)
-final_results/              Derived metrics actually reported in the paper's tables and text
-figures/                    The generated figures used in the manuscript
-exploratory_superseded/     Early debugging runs, kept for transparency (see note below)
-```
+## Results on the MELD test set
 
-## `code/`
+Evaluated on MELD's official held-out test split (2,610 utterances), which the model never saw during training.
 
-- **`notebook101914ddb4.ipynb`** — the full, executed pipeline: VLM inference (LLaVA-v1.6-Mistral-7B, Qwen2-VL-7B-Instruct), pixel-level anomaly scoring (ResNet-18 feature-distance and patch-level variants), WinCLIP zero-shot baseline, threshold calibration, bootstrap confidence intervals, McNemar significance testing, and the learned-gate ablation. Cell outputs are preserved from the actual run that generated the numbers in the paper.
+| | This model | Baseline: always predict "neutral" |
+|---|---|---|
+| **Weighted F1** | **53.6%** | 31.3% |
+| Accuracy | 56.3% | 48.1% |
+| Macro F1 | 34.7% | – |
 
-## `raw_vlm_outputs/`
+Per-class results:
 
-Unparsed model outputs per category and backbone (`llava_*.json` / `qwen_*.json`), plus the confirmed-clean true-negative test sets and the pixel/WinCLIP anomaly scores. This is the primary experimental data — everything in `final_results/` is computed from these files.
+| Emotion | Precision | Recall | F1 | Test examples |
+|---|---|---|---|---|
+| anger | 0.402 | 0.304 | 0.347 | 345 |
+| disgust | 0.194 | 0.103 | 0.135 | 68 |
+| fear | 0.161 | 0.100 | 0.123 | 50 |
+| joy | 0.487 | 0.383 | 0.429 | 402 |
+| neutral | 0.662 | 0.821 | 0.733 | 1256 |
+| sadness | 0.296 | 0.154 | 0.203 | 208 |
+| surprise | 0.445 | 0.477 | 0.460 | 281 |
 
-## `final_results/` — mapped to the paper
+The model clearly beats the majority-class baseline, but it struggles with the rare emotions (fear, disgust, sadness). No face was detected in 607 of the 2,610 test clips; those clips use an all-zero face vector.
 
-| File | Paper location |
-|---|---|
-| `VERIFIED_primary_results.json` | Tables 1, 2, 3, 6; Perception-Reasoning Gap and McNemar results in Section 5 (official MVTec-AD pill benchmark, n=167) |
-| `multi_category_results_FIXED.json` | Table 4; Figure 5 (cross-category generalization: hazelnut, screw) |
-| `visa_pcb1_results.json` | Table 5; Figure 6 (cross-dataset generalization: VisA, PCB1) |
-| `screw_global_pooled_WITH_CI.json` | Table 7 (global-pooled pixel scorer, screw) |
-| `screw_patch_level_results_WITH_CI.json` | Table 7 (patch-level fix, screw) |
-| `patch_level_pill_hazelnut_results.json` | Table 8 (patch-level fix generalization check, pill and hazelnut) |
-| `supplementary_clean_set_results.json` | Section 5.10 (expanded n=100 clean-set validation) |
+**Correction:** an earlier version of this README reported 86% accuracy. That number was measured on the training data, not on unseen data, so it showed how well the model fit its training set rather than how well it generalises. The figures above are the honest test-set results.
 
-`VERIFIED_primary_results.json` is the single most important file here: it contains the McNemar statistics and learned-gate ablation numbers that don't otherwise have a standalone file.
+## How it works
 
-## `figures/` — note the filenames don't match the paper's figure numbers
+| Modality | Feature extractor | Size |
+|---|---|---|
+| Text | DistilBERT (`distilbert-base-uncased`), mean of the last hidden state | 768 |
+| Audio | 40 MFCCs from the clip's audio (librosa), averaged over time | 40 |
+| Face | FaceNet embedding (DeepFace) of the middle video frame | 128 |
 
-The files here keep their original pipeline-generated names, which are **not** in the same order as the final manuscript (Figure 2 was inserted after the fact; the original pipeline output files were numbered before that insertion). Mapping:
+The three vectors are concatenated (936 values) and passed through a small fusion network:
+936 → 256 → 128 → 7, with ReLU activations and dropout (0.3).
+Training: Adam (learning rate 0.001), cross-entropy loss, batch size 32, 80 epochs on the MELD training split.
 
-| File | Paper figure |
-|---|---|
-| `fig2.png` | **Figure 2** — example Pill/Hazelnut/Screw images, Good vs. Defective |
-| `fig3.png` | **Figure 3** — Perception-Reasoning Gap |
-| `fig4.png` | **Figure 4** — Balanced accuracy across methods |
-| `fig5.png` | **Figure 5** — Cross-category generalization |
-| `fig6.png` | **Figure 6** — Cross-dataset generalization |
+## Running it
 
-(Figure 1, the fusion-pipeline diagram, is a hand-drawn schematic embedded directly in the manuscript and is not a generated file.)
+1. Download MELD and place it under `data/MELD.Raw/` (train, dev and test folders plus the `*_sent_emo.csv` files).
+2. Create an environment and install the dependencies:
+   ```
+   python -m venv .venv
+   .venv\Scripts\activate
+   pip install -r requirements.txt
+   ```
+   Audio extraction also needs [FFmpeg](https://ffmpeg.org/) on your PATH.
+3. Extract training features: `extract_text_features.py`, `extract_audio_features.py`, `extract_facial_features.py`
+4. Train: `python train_model.py` (saves `models/fusion_model_3mod.pth`)
+5. Evaluate on the test set: `python evaluate_on_test.py` (writes `results/test_metrics.txt`)
+6. Optional demo: `streamlit run app.py`
 
-## `exploratory_superseded/` — why this folder exists
+`evaluate_model.py` and `plot_results.py` run on the **training** data. They are useful for checking how well the model fits, but they are not a measure of real performance.
 
-These files come from an earlier version of the pipeline that calibrated anomaly-score thresholds as `mean(clean_scores) × 1.5`. This produced unstable and in some cases nonsensical thresholds (e.g. a WinCLIP threshold above 1.0 on a bounded [0,1] score). The pipeline was corrected to calibrate thresholds against the official n=167 MVTec-AD benchmark split and a principled decision boundary, and re-run; **all numbers in the paper come from that corrected run**, captured in `final_results/` above.
+## Limitations and next steps
 
-These files are kept here, unmodified, for transparency about the debugging process — not because they contain results reported anywhere in the paper. None of the numbers in this folder should be treated as matching the manuscript.
+- **Overfitting:** the model trained for 80 epochs without a validation set. Early stopping on MELD's dev split should help.
+- **Class imbalance:** almost half of MELD is "neutral". Class weighting or oversampling could improve the rare emotions.
+- **Faces:** one middle frame is used, and about a quarter of test clips had no detected face. Using several frames or a stronger face detector would help.
+- **No conversation context:** each utterance is classified on its own, while the best MELD models use the surrounding dialogue.
 
-## Third-party data (not included here)
+## Author
 
-This work uses the following third-party datasets, which are publicly available at their own repositories and are not redistributed in this deposit:
-- MVTec-AD: https://www.mvtec.com/company/research/datasets/mvtec-ad
-- VisA: https://huggingface.co/datasets/BrachioLab/visa
-
-## Citation
-
-If you use this code or data, please cite the associated paper (full citation to be added upon publication).
+Harish Kumar S G, B.Tech Computer Science and Engineering, SRM Institute of Science and Technology, Chennai.
+Developed as a team project in 2025.
+LinkedIn: [linkedin.com/in/harishkumarsg](https://www.linkedin.com/in/harishkumarsg)
